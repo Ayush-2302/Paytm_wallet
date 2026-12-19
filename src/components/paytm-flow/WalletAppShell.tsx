@@ -65,8 +65,16 @@ export function WalletAppShell({ children }: { children: React.ReactNode }) {
               pay<span className="text-paytm-cyan">tm</span>{" "}
               <span className="font-semibold text-white/90">Flow</span>
             </div>
-            <div className="text-white/75">
-              Paytm Build for India AI Hackathon · Gurugram · Dec 19, 2026
+            <div className="flex flex-wrap items-center gap-4 text-white/85">
+              <Link href="/demo" className="font-semibold text-paytm-cyan hover:underline">
+                Watch 90s Demo Video
+              </Link>
+              <a href="/mobile-demo.html" className="hover:underline">
+                Mobile Preview
+              </a>
+              <span className="text-white/75">
+                Paytm Build for India AI Hackathon · Gurugram · Dec 19, 2026
+              </span>
             </div>
           </div>
           <p className="leading-relaxed">
@@ -81,7 +89,12 @@ export function WalletAppShell({ children }: { children: React.ReactNode }) {
         </div>
       </footer>
 
-      <p className="px-4 py-5 text-center text-xs text-muted-foreground lg:hidden">Simulated wallet · No real money moves</p>
+      <p className="px-4 py-5 text-center text-xs text-muted-foreground lg:hidden">
+        Simulated wallet · No real money moves ·{" "}
+        <Link href="/demo" className="font-semibold text-paytm-navy underline">
+          Watch 90s Demo Video
+        </Link>
+      </p>
     </div>
   );
 }
