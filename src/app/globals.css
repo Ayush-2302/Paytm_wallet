@@ -1,26 +1,232 @@
 @import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
+@custom-variant dark (&:is(.dark *));
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
+  --font-heading: var(--font-geist-sans);
+
+  /* Authentic Paytm.com Brand & Surface Tokens */
+  --color-paytm-navy: var(--paytm-navy);
+  --color-paytm-cyan: var(--paytm-cyan);
+  --color-paytm-cyan-hover: var(--paytm-cyan-hover);
+  --color-paytm-cyan-soft: var(--paytm-cyan-soft);
+  --color-paytm-ice: var(--paytm-ice);
+  --color-status-success: var(--status-success);
+  --color-status-success-bg: var(--status-success-bg);
+  --color-status-warning: var(--status-warning);
+  --color-status-warning-bg: var(--status-warning-bg);
+  --color-status-danger: var(--status-danger);
+  --color-status-danger-bg: var(--status-danger-bg);
+  --color-status-info: var(--status-info);
+  --color-status-info-bg: var(--status-info-bg);
+
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar: var(--sidebar);
+  --color-chart-5: var(--chart-5);
+  --color-chart-4: var(--chart-4);
+  --color-chart-3: var(--chart-3);
+  --color-chart-2: var(--chart-2);
+  --color-chart-1: var(--chart-1);
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.35);
+  --radius-2xl: calc(var(--radius) * 1.75);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+:root {
+  /* Paytm.com Exact Light Palette */
+  --paytm-navy: #002970;
+  --paytm-cyan: #00baf2;
+  --paytm-cyan-hover: #009fd1;
+  --paytm-cyan-soft: #e8f8fd;
+  --paytm-ice: #f5f7fa;
+
+  --status-success: #0c8a5d;
+  --status-success-bg: #eafaf3;
+  --status-warning: #b45309;
+  --status-warning-bg: #fef7e6;
+  --status-danger: #c81e3a;
+  --status-danger-bg: #fef1f3;
+  --status-info: #0077b6;
+  --status-info-bg: #edf7fc;
+
+  --background: #f5f7fa;
+  --foreground: #101828;
+  --card: #ffffff;
+  --card-foreground: #101828;
+  --popover: #ffffff;
+  --popover-foreground: #101828;
+  --primary: #002970;
+  --primary-foreground: #ffffff;
+  --secondary: #e8f8fd;
+  --secondary-foreground: #002970;
+  --muted: #f0f3f8;
+  --muted-foreground: #5c6b7f;
+  --accent: #e8f8fd;
+  --accent-foreground: #002970;
+  --destructive: #c81e3a;
+  --border: #e5eaf1;
+  --input: #d8e1ec;
+  --ring: #00baf2;
+
+  /* Chart Palette */
+  --chart-1: #00baf2;
+  --chart-2: #002970;
+  --chart-3: #0c8a5d;
+  --chart-4: #d97706;
+  --chart-5: #e11d48;
+
+  --radius: 0.875rem;
+
+  --sidebar: #ffffff;
+  --sidebar-foreground: #101828;
+  --sidebar-primary: #002970;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #e8f8fd;
+  --sidebar-accent-foreground: #002970;
+  --sidebar-border: #e5eaf1;
+  --sidebar-ring: #00baf2;
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background text-foreground;
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+  }
+  html {
+    @apply font-sans;
   }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+/* Central Paytm.com Layout & Component Classes */
+@layer components {
+  .paytm-shell {
+    @apply min-h-screen bg-background text-foreground;
+  }
+
+  .paytm-header {
+    @apply sticky top-0 z-40 bg-card shadow-[0_4px_20px_rgba(0,41,112,0.06)];
+  }
+
+  .paytm-nav-link {
+    @apply px-3 py-2 text-sm font-semibold text-foreground transition-colors hover:text-paytm-cyan whitespace-nowrap cursor-pointer;
+  }
+
+  .paytm-nav-link-active {
+    @apply px-3 py-2 text-sm font-semibold text-paytm-cyan whitespace-nowrap cursor-pointer;
+  }
+
+  .paytm-pill-navy {
+    @apply inline-flex items-center justify-center gap-1.5 rounded-full bg-paytm-navy px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-paytm-navy/90 cursor-pointer;
+  }
+
+  .paytm-pill-cyan {
+    @apply inline-flex items-center justify-center gap-1.5 rounded-full bg-paytm-cyan px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-paytm-cyan-hover cursor-pointer;
+  }
+
+  .paytm-band-white {
+    @apply bg-card;
+  }
+
+  .paytm-band-grey {
+    @apply bg-background;
+  }
+
+  .paytm-band-cyan {
+    @apply bg-paytm-cyan text-white;
+  }
+
+  .paytm-band-navy {
+    @apply bg-paytm-navy text-white;
+  }
+
+  .paytm-card {
+    @apply rounded-2xl border border-border/80 bg-card text-card-foreground shadow-[0_2px_12px_rgba(0,41,112,0.04)];
+  }
+
+  .paytm-panel-tint {
+    @apply rounded-2xl bg-paytm-ice text-foreground;
+  }
+
+  .paytm-cyan-panel {
+    @apply rounded-2xl bg-paytm-cyan-soft text-paytm-navy;
+  }
+
+  .paytm-icon-circle {
+    @apply flex h-12 w-12 items-center justify-center rounded-full bg-paytm-cyan-soft text-paytm-navy;
+  }
+
+  .paytm-cyan-tile {
+    @apply flex flex-col items-start gap-2 rounded-xl bg-white/15 p-4 text-left text-white transition-colors hover:bg-white/25 cursor-pointer;
+  }
+
+  .paytm-kpi {
+    @apply text-3xl font-bold tracking-tight text-foreground tabular-nums sm:text-4xl;
+  }
+
+  .paytm-amount {
+    @apply font-semibold tabular-nums;
+  }
+
+  .paytm-section-heading {
+    @apply text-xl font-bold tracking-tight text-foreground sm:text-2xl;
+  }
+
+  .paytm-card-heading {
+    @apply text-base font-bold tracking-tight text-foreground;
+  }
+
+  .paytm-caption {
+    @apply text-xs text-muted-foreground;
+  }
+
+  .status-pill-success {
+    @apply inline-flex items-center gap-1 rounded-full bg-status-success-bg px-2.5 py-0.5 text-xs font-medium text-status-success;
+  }
+
+  .status-pill-warning {
+    @apply inline-flex items-center gap-1 rounded-full bg-status-warning-bg px-2.5 py-0.5 text-xs font-medium text-status-warning;
+  }
+
+  .status-pill-danger {
+    @apply inline-flex items-center gap-1 rounded-full bg-status-danger-bg px-2.5 py-0.5 text-xs font-medium text-status-danger;
+  }
+
+  .status-pill-info {
+    @apply inline-flex items-center gap-1 rounded-full bg-status-info-bg px-2.5 py-0.5 text-xs font-medium text-status-info;
+  }
 }
