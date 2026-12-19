@@ -11,6 +11,9 @@ import {
   ClassificationOutputSchema,
 } from "@/lib/types";
 import { toPaise } from "@/lib/money";
+import { mkdtemp, readdir, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 
 describe("Forecasting Model & Chronological Backtest", () => {
   it("evaluates Seasonal EWMA against Historical-Average baseline via chronological split", () => {
@@ -196,6 +199,33 @@ it("discards invalid provider output and never exposes provider errors", async (
   } finally {
     provider.mockRestore();
     vi.unstubAllEnvs();
+  }
+});
+
+it("reuses validated file-backed AI responses only for matching inputs and consent", async () => {
+  const directory = await mkdtemp(join(tmpdir(), "paytm-ai-cache-"));
+  vi.stubEnv("AI_CACHE_DIR", directory);
+  vi.stubEnv("AI_PROVIDER", "ollama");
+  vi.stubEnv("OLLAMA_ENABLED", "true");
+  const provider = vi.spyOn(globalThis, "fetch").mockImplementation(async () =>
+    Response.json({ message: { content: JSON.stringify({
+      category: "FUEL", normalizedMerchant: "HPCL", confidence: 0.98,
+      reasoning: "The transaction is for petrol.",
+    }) } }),
+  );
+  const request = { merchantName: "HPCL", rawDescription: "HPCL PETROL PUMP", amountPaise: 32000, aiConsentGranted: true };
+  try {
+    expect((await classifyTransactionWithAI(request)).cached).toBe(false);
+    expect((await classifyTransactionWithAI(request)).cached).toBe(true);
+    expect(provider).toHaveBeenCalledTimes(1);
+    expect(await readdir(directory)).toHaveLength(1);
+    expect((await classifyTransactionWithAI({ ...request, amountPaise: 45000 })).cached).toBe(false);
+    expect((await classifyTransactionWithAI({ ...request, aiConsentGranted: false })).aiMode).toBe("DEGRADED_FALLBACK");
+    expect(provider).toHaveBeenCalledTimes(2);
+  } finally {
+    provider.mockRestore();
+    vi.unstubAllEnvs();
+    await rm(directory, { recursive: true, force: true });
   }
 });
 

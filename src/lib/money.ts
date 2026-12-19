@@ -126,3 +126,52 @@ export function allocateByLargestRemainder(
   }
   return result;
 }
+
+/**
+ * Computes exact non-negative pocket deduction plan starting from primaryPocket,
+ * spilling over to `free`, then remaining pockets if needed, conserving total amount.
+ */
+export function computePocketDeductionPlan(
+  currentPockets: PocketsMap,
+  amountPaise: number,
+  primaryPocket: PocketKey
+): PocketsMap {
+  assertNonNegativePaise(amountPaise, "debit amountPaise");
+  const total = sumPockets(currentPockets);
+  if (total < amountPaise) {
+    throw new Error(
+      `Insufficient total wallet balance: available ${total} paise, required ${amountPaise} paise`
+    );
+  }
+
+  const order: PocketKey[] = [
+    primaryPocket,
+    ...(primaryPocket !== "free" ? (["free"] as PocketKey[]) : []),
+    ...POCKET_KEYS.filter((k) => k !== primaryPocket && k !== "free"),
+  ];
+
+  const deltas: PocketsMap = {
+    fuel: 0,
+    maintenance: 0,
+    bills: 0,
+    emergency: 0,
+    free: 0,
+  };
+
+  let remaining = amountPaise;
+  for (const key of order) {
+    if (remaining === 0) break;
+    const avail = currentPockets[key];
+    if (avail > 0) {
+      const take = Math.min(avail, remaining);
+      deltas[key] = -take;
+      remaining -= take;
+    }
+  }
+
+  if (remaining !== 0) {
+    throw new Error("Failed to compute balanced pocket deduction plan");
+  }
+
+  return deltas;
+}

@@ -72,6 +72,7 @@ export interface WalletDashboardPayload {
     explanationHi: string;
     aiMode: AiMode;
     degradedReason: string | null;
+    cached?: boolean;
     createdAt: string;
   } | null;
   recommendationHistory: Array<{
@@ -91,6 +92,7 @@ export interface WalletDashboardPayload {
     direction: "CREDIT" | "DEBIT" | "INTERNAL";
     amountPaise: number;
     pocket: string;
+    pocketDeltas: PocketsMap;
     balanceAfterPaise: number;
     description: string;
     rawDescription: string;
@@ -158,6 +160,7 @@ export interface WalletDashboardPayload {
 
 export type ScreenTab =
   | "dashboard"
+  | "wallet"
   | "income"
   | "forecast"
   | "pockets"

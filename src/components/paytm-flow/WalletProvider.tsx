@@ -11,7 +11,7 @@ import { usePathname, useRouter } from "next/navigation";
 import type { ScreenTab, WalletDashboardPayload } from "@/lib/client-types";
 import { getScreenFromPathname, SCREEN_ROUTES } from "@/lib/routes";
 import type { DemoScenarioCode } from "@/lib/scenarios";
-import type { ConsentState, PocketsMap } from "@/lib/types";
+import type { ConsentState, PocketKey, PocketsMap } from "@/lib/types";
 
 interface WalletContextValue {
   data: WalletDashboardPayload | null;
@@ -36,12 +36,14 @@ interface WalletContextValue {
     description: string;
   }) => Promise<{ status: string; message?: string }>;
   payMerchant: (payload: {
+    preferredPocket?: PocketKey;
     merchantName: string;
     rawDescription: string;
     amountPaise: number;
     idempotencyKey: string;
   }) => Promise<{
     status: string;
+    ledgerEntry?: WalletDashboardPayload["recentTransactions"][number];
     classification?: {
       category: string;
       normalizedMerchant: string;
@@ -237,6 +239,7 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
   }
 
   async function payMerchant(payload: {
+    preferredPocket?: PocketKey;
     merchantName: string;
     rawDescription: string;
     amountPaise: number;

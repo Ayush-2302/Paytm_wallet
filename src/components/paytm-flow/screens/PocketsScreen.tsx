@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import React, { useState } from "react";
 import { Check, SlidersHorizontal, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -29,7 +30,7 @@ interface PocketsScreenProps {
   onDecideRecommendation: (
     recommendationId: string,
     decision: "APPROVE" | "MODIFY" | "REJECT",
-    modifiedPockets?: PocketsMap
+    modifiedPockets?: PocketsMap,
   ) => Promise<void>;
 }
 
@@ -42,8 +43,11 @@ export function PocketsScreen({
   const totalPaise = wallet.totalBalancePaise;
   const lang = worker.preferredLanguage;
 
-  const baseDraft = activeRecommendation?.recommendedPockets ?? wallet.pockets;
-  const currentDraftKey = `${activeRecommendation?.recommendationId ?? "none"}:${totalPaise}`;
+  const baseDraft =
+    activeRecommendation?.status === "PENDING"
+      ? activeRecommendation.recommendedPockets
+      : wallet.pockets;
+  const currentDraftKey = `${activeRecommendation?.recommendationId ?? "none"}:${activeRecommendation?.status}:${totalPaise}`;
 
   const [draftOverride, setDraftOverride] = useState<{
     key: string;
@@ -59,7 +63,7 @@ export function PocketsScreen({
    */
   function handlePocketSlide(key: Exclude<PocketKey, "free">, nextVal: number) {
     const otherFixedSum = POCKET_KEYS.filter(
-      (k) => k !== key && k !== "free"
+      (k) => k !== key && k !== "free",
     ).reduce((s, k) => s + draftPockets[k], 0);
     const maxAllowed = Math.max(0, totalPaise - otherFixedSum);
     const clamped = Math.min(maxAllowed, Math.max(0, Math.round(nextVal)));
@@ -75,10 +79,13 @@ export function PocketsScreen({
     });
   }
 
+  const edited = POCKET_KEYS.some(
+    (key) => draftPockets[key] !== baseDraft[key],
+  );
   const draftSum = sumPockets(draftPockets);
 
   return (
-    <div className="space-y-5">
+    <div className="flow-ordered space-y-5">
       <Card className="paytm-card">
         <CardHeader>
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -87,12 +94,14 @@ export function PocketsScreen({
                 Virtual Pocket Allocation & AI vs Static Baseline
               </CardTitle>
               <CardDescription>
-                Virtual pockets partition your single Paytm Flow stored balance (
-                {formatINR(totalPaise)}). They are not separate bank accounts.
+                Virtual pockets partition your single Paytm Flow stored balance
+                ({formatINR(totalPaise)}). They are not separate bank accounts.
               </CardDescription>
             </div>
             <span className="status-pill-info">
-              {data.forecast?.aiEnabled ? "AI Dynamic Engine" : "Static Baseline Mode"}
+              {data.forecast?.aiEnabled
+                ? "AI Dynamic Engine"
+                : "Static Baseline Mode"}
             </span>
           </div>
         </CardHeader>
@@ -140,32 +149,57 @@ export function PocketsScreen({
 
       {/* Interactive Slider Modification + Bilingual Explanation */}
       {activeRecommendation && (
-        <Card className="paytm-card">
+        <Card className="paytm-card flow-first">
           <CardHeader>
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <SlidersHorizontal className="h-4 w-4 text-paytm-cyan" />
                 <CardTitle className="paytm-section-heading">
-                  Review & Customize Recommendation ({activeRecommendation.status})
+                  {activeRecommendation.status === "PENDING"
+                    ? "Review your split"
+                    : activeRecommendation.status === "REJECTED"
+                      ? "Current split kept"
+                      : "Pocket split saved"}
                 </CardTitle>
               </div>
               <span className="paytm-caption">
-                Invariant Check: {formatINR(draftSum)} / {formatINR(totalPaise)}
+                Allocated {formatINR(draftSum)} / {formatINR(totalPaise)}
               </span>
             </div>
             <CardDescription>
-              {activeRecommendation.triggerReason}
+              {activeRecommendation.status === "PENDING"
+                ? "Adjust a reserve to change how much is free to spend."
+                : "These amounts reflect your current wallet balance."}
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
-            <div className="grid gap-3 sm:grid-cols-2">
-              <div className="rounded-lg border border-paytm-cyan/30 bg-paytm-cyan-soft/50 p-3 text-xs leading-relaxed">
+            {activeRecommendation.status !== "PENDING" && (
+              <Link className="flow-primary" href="/wallet">
+                Back to wallet
+              </Link>
+            )}
+            <div
+              className={
+                activeRecommendation.status === "PENDING"
+                  ? "grid gap-3 sm:grid-cols-2"
+                  : "hidden"
+              }
+            >
+              <div
+                className={`rounded-lg border border-paytm-cyan/30 bg-paytm-cyan-soft/50 p-3 text-xs leading-relaxed ${lang === "hi" ? "hidden sm:block" : ""}`}
+              >
                 <div className="font-semibold text-paytm-navy mb-1">
-                  English Explanation
+                  {activeRecommendation.aiMode === "GEMINI_LIVE"
+                    ? "Gemini"
+                    : activeRecommendation.aiMode === "OLLAMA_FALLBACK"
+                      ? "Local AI"
+                      : "Offline explanation"}
                 </div>
                 <p>{activeRecommendation.explanationEn}</p>
               </div>
-              <div className="rounded-lg border border-paytm-cyan/30 bg-paytm-ice p-3 text-xs leading-relaxed">
+              <div
+                className={`rounded-lg border border-paytm-cyan/30 bg-paytm-ice p-3 text-xs leading-relaxed ${lang === "en" ? "hidden sm:block" : ""}`}
+              >
                 <div className="font-semibold text-paytm-navy mb-1">
                   हिन्दी स्पष्टीकरण (Hindi)
                 </div>
@@ -192,7 +226,8 @@ export function PocketsScreen({
                         value={[val]}
                         min={0}
                         max={Math.max(100, totalPaise)}
-                        step={5000}
+                        step={totalPaise < 5000 ? 1 : 5000}
+                        aria-label={POCKET_META[key].label}
                         disabled={
                           busyAction !== null ||
                           activeRecommendation.status !== "PENDING"
@@ -204,12 +239,12 @@ export function PocketsScreen({
                       />
                     </div>
                   );
-                }
+                },
               )}
 
               <div className="flex items-center justify-between border-t border-border pt-2 text-xs">
                 <span className="font-medium text-paytm-navy">
-                  Free-to-Spend (Auto-Balanced Remainder)
+                  Free to spend
                 </span>
                 <span className="paytm-amount text-sm text-paytm-navy">
                   {formatINR(draftPockets.free)}
@@ -218,36 +253,35 @@ export function PocketsScreen({
             </div>
 
             {activeRecommendation.status === "PENDING" && (
-              <div className="flex flex-wrap gap-2">
+              <div className="grid gap-2 sm:flex sm:flex-wrap">
                 <Button
                   size="sm"
-                  disabled={busyAction !== null}
-                  onClick={() =>
-                    void onDecideRecommendation(
-                      activeRecommendation.recommendationId,
-                      "APPROVE"
-                    )
-                  }
-                  className="rounded-full bg-paytm-navy px-5 text-white hover:bg-paytm-navy/90 gap-1"
-                >
-                  <Check className="h-3.5 w-3.5" /> Approve AI Recommended
-                </Button>
-                <Button
-                  size="sm"
-                  variant="secondary"
                   disabled={busyAction !== null || draftSum !== totalPaise}
                   onClick={() =>
                     void onDecideRecommendation(
                       activeRecommendation.recommendationId,
-                      "MODIFY",
-                      draftPockets
-                    )
+                      edited ? "MODIFY" : "APPROVE",
+                      edited ? draftPockets : undefined,
+                    ).catch(() => undefined)
                   }
-                  className="rounded-full px-5 gap-1"
+                  className="rounded-full bg-paytm-navy px-5 text-white"
                 >
-                  <SlidersHorizontal className="h-3.5 w-3.5" /> Apply My
-                  Modified Split
+                  <Check size={16} />{" "}
+                  {edited
+                    ? "Apply my modified split"
+                    : "Approve suggested split"}
                 </Button>
+                {edited && (
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    className="rounded-full"
+                    disabled={!!busyAction}
+                    onClick={() => setDraftOverride(null)}
+                  >
+                    Restore suggestion
+                  </Button>
+                )}
                 <Button
                   size="sm"
                   variant="outline"
@@ -255,8 +289,8 @@ export function PocketsScreen({
                   onClick={() =>
                     void onDecideRecommendation(
                       activeRecommendation.recommendationId,
-                      "REJECT"
-                    )
+                      "REJECT",
+                    ).catch(() => undefined)
                   }
                   className="rounded-full px-5 gap-1 text-status-danger border-status-danger/30 hover:bg-status-danger-bg"
                 >

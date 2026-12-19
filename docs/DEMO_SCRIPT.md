@@ -3,6 +3,16 @@
 **Target Duration:** 3 minutes (180 seconds)  
 **Setup:** Open `http://localhost:3000` on desktop or mobile viewport. Use a dedicated synthetic database. For a timed offline demo leave `GEMINI_API_KEY` empty and set `OLLAMA_ENABLED=false` before starting. Enable forecasting and platform sync, select A, and confirm the green Reconciled indicator. Each scenario replaces the prior demo transactions.
 
+## Mobile walkthrough
+
+Open [/mobile-demo.html](http://localhost:3000/mobile-demo.html) for the interactive phone view on a laptop. On a narrow screen the home page already uses the mobile layout.
+
+1. Tap **Open wallet** to see the five pockets and the free-to-spend balance.
+2. Choose **Receive payout** and submit the simulated platform earnings. **Replay payout** demonstrates that a retry leaves the balance unchanged.
+3. Select **Review pocket split**. Move a slider and apply the modified split, or approve the suggestion unchanged.
+4. Return to the wallet, tap **Pay now**, choose HPCL and select Fuel Reserve. Review the debit, confirm and open the receipt from recent activity.
+5. Open the top-right menu, select **B · Income Drop** and tap **Run selected demo**. This replaces the simulated transactions. Compare the forecast with the baseline and open the suggested split.
+
 ---
 
 ### 0:00 – 0:30 | Problem & Core Dashboard (Scenario A)

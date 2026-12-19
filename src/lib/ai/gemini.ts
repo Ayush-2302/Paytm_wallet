@@ -1,6 +1,7 @@
 import { GoogleGenAI } from "@google/genai";
 import { z } from "zod";
 import { formatINR } from "../money";
+import { cachedAiResponse } from "./response-cache";
 import {
   BilingualExplanationSchema,
   ClassificationOutputSchema,
@@ -27,7 +28,7 @@ function getGeminiModel(): string {
 function getOllamaUrl(): string {
   return (process.env.OLLAMA_BASE_URL?.trim() || DEFAULT_OLLAMA_URL).replace(
     /\/+$/,
-    ""
+    "",
   );
 }
 
@@ -46,7 +47,9 @@ function getAiProviderPreference(): "auto" | "gemini" | "ollama" {
   return "auto";
 }
 
-function stripJsonSchemaMeta(schema: Record<string, unknown>): Record<string, unknown> {
+function stripJsonSchemaMeta(
+  schema: Record<string, unknown>,
+): Record<string, unknown> {
   const copy = { ...schema };
   delete copy.$schema;
   return copy;
@@ -60,63 +63,101 @@ function extractJsonText(raw: string): string {
 
 async function callOllamaStructured<T>(
   prompt: string,
-  zodSchema: z.ZodType<T>
-): Promise<{ data: T; modelUsed: string }> {
+  zodSchema: z.ZodType<T>,
+): Promise<{ data: T; modelUsed: string; cached: boolean }> {
   if (!isOllamaEnabled()) {
     throw new Error("Ollama fallback disabled (OLLAMA_ENABLED=false)");
   }
 
   const configuredTimeout = Number(process.env.OLLAMA_TIMEOUT_MS);
-  const timeoutMs = Number.isInteger(configuredTimeout) && configuredTimeout > 0
-    ? Math.min(configuredTimeout, 120_000) : 55_000;
+  const timeoutMs =
+    Number.isInteger(configuredTimeout) && configuredTimeout > 0
+      ? Math.min(configuredTimeout, 120_000)
+      : 55_000;
   const baseUrl = getOllamaUrl();
   const modelUsed = getOllamaModel();
   const jsonSchema = stripJsonSchemaMeta(
-    z.toJSONSchema(zodSchema) as Record<string, unknown>
+    z.toJSONSchema(zodSchema) as Record<string, unknown>,
   );
 
-  const response = await fetch(`${baseUrl}/api/chat`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      model: modelUsed,
-      stream: false,
-      think: false,
-      keep_alive: "10m",
-      format: jsonSchema,
-      options: { temperature: 0.1, num_predict: 480 },
-      messages: [
-        {
-          role: "system",
-          content:
-            "You are a precise JSON-only financial assistant. Follow the JSON schema strictly.",
-        },
-        { role: "user", content: prompt },
-      ],
-    }),
-    signal: AbortSignal.timeout(timeoutMs),
+  const result = await cachedAiResponse(
+    `ollama:${baseUrl}`,
+    modelUsed,
+    prompt,
+    zodSchema,
+    async () => {
+      const response = await fetch(`${baseUrl}/api/chat`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          model: modelUsed,
+          stream: false,
+          think: false,
+          keep_alive: "10m",
+          format: jsonSchema,
+          options: { temperature: 0.1, num_predict: 480 },
+          messages: [
+            {
+              role: "system",
+              content:
+                "You are a precise JSON-only financial assistant. Follow the JSON schema strictly.",
+            },
+            { role: "user", content: prompt },
+          ],
+        }),
+        signal: AbortSignal.timeout(timeoutMs),
+      });
+
+      if (!response.ok) {
+        throw new Error(`Ollama HTTP ${response.status}`);
+      }
+
+      const payload = (await response.json()) as {
+        message?: { content?: string };
+        response?: string;
+      };
+      const rawContent = payload.message?.content ?? payload.response ?? "";
+      if (!rawContent) {
+        throw new Error("Empty response from Ollama");
+      }
+
+      const parsedJson = JSON.parse(extractJsonText(rawContent));
+      const validated = zodSchema.safeParse(parsedJson);
+      if (!validated.success) {
+        throw new Error("Ollama output failed Zod validation");
+      }
+
+      return validated.data;
+    },
+  );
+  return { ...result, modelUsed };
+}
+
+async function callGeminiStructured<T>(
+  apiKey: string,
+  model: string,
+  prompt: string,
+  schema: z.ZodType<T>,
+  temperature: number,
+): Promise<{ data: T; cached: boolean }> {
+  return cachedAiResponse("gemini", model, prompt, schema, async () => {
+    const ai = new GoogleGenAI({ apiKey });
+    const jsonSchema = stripJsonSchemaMeta(
+      z.toJSONSchema(schema) as Record<string, unknown>,
+    );
+    const response = await ai.models.generateContent({
+      model,
+      contents: prompt,
+      config: {
+        responseMimeType: "application/json",
+        responseJsonSchema: jsonSchema,
+        temperature,
+        httpOptions: { timeout: 8000 },
+      },
+    });
+    if (!response.text) throw new Error("Empty response from Gemini API");
+    return schema.parse(JSON.parse(extractJsonText(response.text)));
   });
-
-  if (!response.ok) {
-    throw new Error(`Ollama HTTP ${response.status}`);
-  }
-
-  const payload = (await response.json()) as {
-    message?: { content?: string };
-    response?: string;
-  };
-  const rawContent = payload.message?.content ?? payload.response ?? "";
-  if (!rawContent) {
-    throw new Error("Empty response from Ollama");
-  }
-
-  const parsedJson = JSON.parse(extractJsonText(rawContent));
-  const validated = zodSchema.safeParse(parsedJson);
-  if (!validated.success) {
-    throw new Error("Ollama output failed Zod validation");
-  }
-
-  return { data: validated.data, modelUsed };
 }
 
 export interface ClassificationServiceResult extends ClassificationOutput {
@@ -124,6 +165,7 @@ export interface ClassificationServiceResult extends ClassificationOutput {
   aiMode: AiMode;
   degradedReason: string | null;
   modelUsed: string;
+  cached?: boolean;
 }
 
 export interface ExplanationServiceResult {
@@ -132,6 +174,7 @@ export interface ExplanationServiceResult {
   aiMode: AiMode;
   degradedReason: string | null;
   modelUsed: string;
+  cached?: boolean;
 }
 
 /**
@@ -140,66 +183,69 @@ export interface ExplanationServiceResult {
  */
 export function classifyDescriptionDeterministic(
   rawDescription: string,
-  merchantName?: string
+  merchantName?: string,
 ): ClassificationOutput {
   const text = `${merchantName ?? ""} ${rawDescription}`.toLowerCase();
 
-  if (
-    /petrol|diesel|cng|hpcl|bpcl|indianoil|ioc|fuel|pump|shell/.test(text)
-  ) {
+  if (/petrol|diesel|cng|hpcl|bpcl|indianoil|ioc|fuel|pump|shell/.test(text)) {
     return {
       category: "FUEL",
       normalizedMerchant: merchantName || "Fuel Station",
       confidence: 0.91,
-      reasoning: "Matched fuel/petrol station keywords via deterministic fallback.",
+      reasoning:
+        "Matched fuel/petrol station keywords via deterministic fallback.",
     };
   }
   if (
     /garage|mechanic|tyre|tire|puncture|brake|oil|service|hero|honda|tvs|bajaj|repair|auto/.test(
-      text
+      text,
     )
   ) {
     return {
       category: "MAINTENANCE",
       normalizedMerchant: merchantName || "Two-Wheeler Service",
       confidence: 0.89,
-      reasoning: "Matched vehicle repair/service keywords via deterministic fallback.",
+      reasoning:
+        "Matched vehicle repair/service keywords via deterministic fallback.",
     };
   }
   if (
     /rent|kiraya|electricity|dhbvn|bses|bijli|bill|recharge|airtel|jio|vi |broadband|water|gas/.test(
-      text
+      text,
     )
   ) {
     return {
       category: "UTILITY_BILL",
       normalizedMerchant: merchantName || "Utility / Rent Biller",
       confidence: 0.9,
-      reasoning: "Matched recurring rent, electricity, or telecom keywords via fallback.",
+      reasoning:
+        "Matched recurring rent, electricity, or telecom keywords via fallback.",
     };
   }
   if (
     /apollo|pharma|medical|clinic|hospital|medicine|medplus|1mg|doctor/.test(
-      text
+      text,
     )
   ) {
     return {
       category: "MEDICAL_EMERGENCY",
       normalizedMerchant: merchantName || "Medical / Pharmacy",
       confidence: 0.88,
-      reasoning: "Matched healthcare/pharmacy keywords via deterministic fallback.",
+      reasoning:
+        "Matched healthcare/pharmacy keywords via deterministic fallback.",
     };
   }
   if (
     /kirana|mother dairy|dmart|grocery|milk|ration|sabzi|bigbasket|blinkit mart|store/.test(
-      text
+      text,
     )
   ) {
     return {
       category: "GROCERY_HOUSEHOLD",
       normalizedMerchant: merchantName || "Kirana & Household Store",
       confidence: 0.85,
-      reasoning: "Matched household grocery keywords via deterministic fallback.",
+      reasoning:
+        "Matched household grocery keywords via deterministic fallback.",
     };
   }
   if (/chai|tea|dhaba|tiffin|snack|meal|lunch|dinner|hotel|cafe/.test(text)) {
@@ -215,7 +261,8 @@ export function classifyDescriptionDeterministic(
     category: "OTHER",
     normalizedMerchant: merchantName || "General Merchant",
     confidence: 0.65,
-    reasoning: "No specific category keyword matched; routed to general spending.",
+    reasoning:
+      "No specific category keyword matched; routed to general spending.",
   };
 }
 
@@ -230,7 +277,10 @@ export function buildDeterministicBilingualExplanation(params: {
   const emergStr = formatINR(recommendedPockets.emergency);
   const freeStr = formatINR(recommendedPockets.free);
 
-  if (forecast.shortageRisk === "HIGH" || forecast.shortageRisk === "MODERATE") {
+  if (
+    forecast.shortageRisk === "HIGH" ||
+    forecast.shortageRisk === "MODERATE"
+  ) {
     const shortageStr = formatINR(forecast.shortageAmountPaise);
     const dateStr = forecast.shortageDate ?? "the next 14 days";
     return {
@@ -262,13 +312,14 @@ export async function classifyTransactionWithAI(params: {
   if (!params.aiConsentGranted) {
     const fallback = classifyDescriptionDeterministic(
       params.rawDescription,
-      params.merchantName
+      params.merchantName,
     );
     return {
       ...fallback,
       source: "DETERMINISTIC_FALLBACK",
       aiMode: "DEGRADED_FALLBACK",
-      degradedReason: "Worker disabled AI Classification consent (DPDP control).",
+      degradedReason:
+        "Worker disabled AI Classification consent (DPDP control).",
       modelUsed: "deterministic",
     };
   }
@@ -290,39 +341,16 @@ export async function classifyTransactionWithAI(params: {
 
   if (apiKey && providerPref !== "ollama") {
     try {
-      const ai = new GoogleGenAI({ apiKey });
-      const jsonSchema = stripJsonSchemaMeta(
-        z.toJSONSchema(ClassificationOutputSchema) as Record<string, unknown>
+      const generated = await callGeminiStructured(
+        apiKey,
+        geminiModel,
+        prompt,
+        ClassificationOutputSchema,
+        0.1,
       );
-
-      const response = await Promise.race([
-        ai.models.generateContent({
-          model: geminiModel,
-          contents: prompt,
-          config: {
-            responseMimeType: "application/json",
-            responseJsonSchema: jsonSchema,
-            temperature: 0.1,
-          },
-        }),
-        new Promise<never>((_, reject) =>
-          setTimeout(() => reject(new Error("Gemini API timeout (8s)")), 8000)
-        ),
-      ]);
-
-      const rawText = response.text;
-      if (!rawText) {
-        throw new Error("Empty response from Gemini API");
-      }
-
-      const parsedJson = JSON.parse(extractJsonText(rawText));
-      const validated = ClassificationOutputSchema.safeParse(parsedJson);
-      if (!validated.success) {
-        throw new Error("Gemini classification failed Zod validation");
-      }
-
       return {
-        ...validated.data,
+        ...generated.data,
+        cached: generated.cached,
         source: "GEMINI_LLM",
         aiMode: "GEMINI_LIVE",
         degradedReason: null,
@@ -335,9 +363,13 @@ export async function classifyTransactionWithAI(params: {
 
   // Secondary fallback: local Ollama structured JSON
   try {
-    const ollama = await callOllamaStructured(prompt, ClassificationOutputSchema);
+    const ollama = await callOllamaStructured(
+      prompt,
+      ClassificationOutputSchema,
+    );
     return {
       ...ollama.data,
+      cached: ollama.cached,
       source: "OLLAMA_LLM",
       aiMode: "OLLAMA_FALLBACK",
       degradedReason: `${geminiFailureReason}; served via Ollama fallback (${ollama.modelUsed}).`,
@@ -347,7 +379,7 @@ export async function classifyTransactionWithAI(params: {
     const ollamaReason = "Ollama unavailable";
     const fallback = classifyDescriptionDeterministic(
       params.rawDescription,
-      params.merchantName
+      params.merchantName,
     );
     return {
       ...fallback,
@@ -417,39 +449,16 @@ export async function generateBilingualAllocationExplanation(params: {
 
   if (apiKey && providerPref !== "ollama") {
     try {
-      const ai = new GoogleGenAI({ apiKey });
-      const jsonSchema = stripJsonSchemaMeta(
-        z.toJSONSchema(BilingualExplanationSchema) as Record<string, unknown>
+      const generated = await callGeminiStructured(
+        apiKey,
+        geminiModel,
+        prompt,
+        BilingualExplanationSchema,
+        0.25,
       );
-
-      const response = await Promise.race([
-        ai.models.generateContent({
-          model: geminiModel,
-          contents: prompt,
-          config: {
-            responseMimeType: "application/json",
-            responseJsonSchema: jsonSchema,
-            temperature: 0.25,
-          },
-        }),
-        new Promise<never>((_, reject) =>
-          setTimeout(() => reject(new Error("Gemini API timeout (8s)")), 8000)
-        ),
-      ]);
-
-      const rawText = response.text;
-      if (!rawText) {
-        throw new Error("Empty response from Gemini API");
-      }
-
-      const parsedJson = JSON.parse(extractJsonText(rawText));
-      const validated = BilingualExplanationSchema.safeParse(parsedJson);
-      if (!validated.success) {
-        throw new Error("Gemini explanation failed Zod validation");
-      }
-
       return {
-        ...validated.data,
+        ...generated.data,
+        cached: generated.cached,
         aiMode: "GEMINI_LIVE",
         degradedReason: null,
         modelUsed: geminiModel,
@@ -461,9 +470,13 @@ export async function generateBilingualAllocationExplanation(params: {
 
   // Secondary fallback: local Ollama structured JSON
   try {
-    const ollama = await callOllamaStructured(prompt, BilingualExplanationSchema);
+    const ollama = await callOllamaStructured(
+      prompt,
+      BilingualExplanationSchema,
+    );
     return {
       ...ollama.data,
+      cached: ollama.cached,
       aiMode: "OLLAMA_FALLBACK",
       degradedReason: `${geminiFailureReason}; explanation generated via Ollama fallback (${ollama.modelUsed}).`,
       modelUsed: ollama.modelUsed,

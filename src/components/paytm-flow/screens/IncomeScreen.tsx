@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import React, { useState } from "react";
 import {
   Area,
@@ -54,10 +55,10 @@ export function IncomeScreen({
   >("Zomato");
   const [amountRupees, setAmountRupees] = useState("1850");
   const [description, setDescription] = useState(
-    "Evening Surge + Rain Incentive Payout"
+    "Evening Surge + Rain Incentive Payout",
   );
   const [idempotencyKey, setIdempotencyKey] = useState(
-    () => `wh_zom_${Date.now().toString().slice(-6)}`
+    () => `wh_zom_${Date.now()}`,
   );
   const [lastResult, setLastResult] = useState<{
     status: string;
@@ -84,19 +85,19 @@ export function IncomeScreen({
   const avgIncomeRupees =
     chartData.length > 0
       ? Math.round(
-          chartData.reduce((s, d) => s + d.income, 0) / chartData.length
+          chartData.reduce((s, d) => s + d.income, 0) / chartData.length,
         )
       : 0;
 
   const peakIncomePoint = chartData.reduce(
     (best, d) => (d.income > best.income ? d : best),
-    chartData[0] ?? { date: "", income: 0, expense: 0, note: "" }
+    chartData[0] ?? { date: "", income: 0, expense: 0, note: "" },
   );
 
   const majorSpendDays = chartData.filter((d) => d.note !== "").slice(-3);
 
   const syntheticCount = data.recentTransactions.filter(
-    (t) => t.isSynthetic
+    (t) => t.isSynthetic,
   ).length;
 
   async function handleSubmit(e: React.FormEvent) {
@@ -104,7 +105,6 @@ export function IncomeScreen({
     const rupeesNum = Number(amountRupees);
     if (!Number.isFinite(rupeesNum) || rupeesNum <= 0) return;
 
-    setLastResult(null);
     const res = await onTriggerPayoutWebhook({
       platformName,
       amountPaise: toPaise(rupeesNum),
@@ -116,13 +116,13 @@ export function IncomeScreen({
       status: res.status,
       message:
         res.status === "IDEMPOTENT_REPLAY"
-          ? "Idempotent replay detected! Balance was NOT double-credited."
-          : `Credited ₹${rupeesNum} from ${platformName} and updated forecast.`,
+          ? "Payout already received. Your balance is unchanged."
+          : `Received ${formatINR(toPaise(rupeesNum))} from ${platformName}. Forecast updated.`,
     });
   }
 
   return (
-    <div className="space-y-5">
+    <div className="flow-ordered space-y-5">
       {/* 95-Day Synthetic History Chart */}
       <Card className="paytm-card">
         <CardHeader>
@@ -256,17 +256,17 @@ export function IncomeScreen({
       </Card>
 
       {/* Simulated Platform Payout Webhook + Idempotency Tester */}
-      <Card className="paytm-card">
+      <Card className="paytm-card flow-first">
         <CardHeader>
           <div className="flex items-center gap-2">
             <Webhook className="h-4 w-4 text-paytm-cyan" />
             <CardTitle className="paytm-section-heading">
-              Simulated Platform Payout Webhook (Idempotent API)
+              Receive a payout
             </CardTitle>
           </div>
           <CardDescription>
-            Submit once to credit integer paise into Paytm Flow; click again
-            with the exact same Idempotency Key to prove zero duplicate credits.
+            Simulate gig earnings paid into your Paytm Wallet. Review the
+            suggested pocket split after you receive the money.
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -274,11 +274,12 @@ export function IncomeScreen({
             <div className="space-y-1.5">
               <Label htmlFor="wh-platform">Gig Platform</Label>
               <Select
+                disabled={!!lastResult || !!busyAction}
                 value={platformName}
                 onValueChange={(v) => {
                   if (v)
                     setPlatformName(
-                      v as "Zomato" | "Swiggy" | "Blinkit" | "Rapido"
+                      v as "Zomato" | "Swiggy" | "Blinkit" | "Rapido",
                     );
                 }}
               >
@@ -298,8 +299,10 @@ export function IncomeScreen({
               <Label htmlFor="wh-amount">Payout Amount (₹)</Label>
               <Input
                 id="wh-amount"
+                readOnly={!!lastResult || !!busyAction}
                 type="number"
-                min={10}
+                min={0.01}
+                step={0.01}
                 max={50000}
                 value={amountRupees}
                 onChange={(e) => setAmountRupees(e.target.value)}
@@ -311,6 +314,7 @@ export function IncomeScreen({
               <Label htmlFor="wh-desc">Settlement Description</Label>
               <Input
                 id="wh-desc"
+                readOnly={!!lastResult || !!busyAction}
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
                 required
@@ -318,38 +322,51 @@ export function IncomeScreen({
             </div>
 
             <div className="space-y-1.5">
-              <Label htmlFor="wh-key">Idempotency Key</Label>
-              <div className="flex gap-2">
-                <Input
-                  id="wh-key"
-                  value={idempotencyKey}
-                  onChange={(e) => setIdempotencyKey(e.target.value)}
-                  required
-                />
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() =>
-                    setIdempotencyKey(
-                      `wh_${platformName.toLowerCase().slice(0, 3)}_${Date.now().toString().slice(-6)}`
-                    )
-                  }
-                  title="Generate fresh idempotency key"
-                >
-                  <Copy className="h-3.5 w-3.5" />
-                </Button>
-              </div>
+              <details>
+                <summary className="cursor-pointer py-2 text-sm font-medium">
+                  Advanced · Payout reference
+                </summary>
+                <Label htmlFor="wh-key">Idempotency Key</Label>
+                <div className="flex gap-2">
+                  <Input
+                    id="wh-key"
+                    readOnly={!!lastResult || !!busyAction}
+                    value={idempotencyKey}
+                    onChange={(e) => setIdempotencyKey(e.target.value)}
+                    required
+                  />
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() =>
+                      setIdempotencyKey(
+                        `wh_${platformName.toLowerCase().slice(0, 3)}_${Date.now()}`,
+                      )
+                    }
+                    disabled={!!lastResult || !!busyAction}
+                    title="Generate fresh idempotency key"
+                  >
+                    <Copy className="h-3.5 w-3.5" />
+                  </Button>
+                </div>
+              </details>
             </div>
 
             <div className="sm:col-span-2 flex flex-wrap items-center gap-3">
               <Button
                 type="submit"
-                disabled={busyAction !== null || !data.worker.consent.platformDataShare}
-                className="rounded-full bg-paytm-navy px-6 text-white hover:bg-paytm-navy/90 gap-1.5"
+                disabled={
+                  busyAction !== null || !data.worker.consent.platformDataShare
+                }
+                className="w-full sm:w-auto rounded-full bg-paytm-navy px-6 text-white hover:bg-paytm-navy/90 gap-1.5"
               >
                 <Send className="h-3.5 w-3.5" />
-                {data.worker.consent.platformDataShare ? "Dispatch Payout Webhook" : "Settlement sync paused"}
+                {data.worker.consent.platformDataShare
+                  ? lastResult
+                    ? "Replay payout"
+                    : "Receive payout"
+                  : "Settlement sync paused"}
               </Button>
 
               {lastResult && (
@@ -365,6 +382,29 @@ export function IncomeScreen({
                 </div>
               )}
             </div>
+            {lastResult && (
+              <div className="grid gap-3 sm:col-span-2">
+                <Link className="flow-primary" href="/pockets">
+                  Review pocket split
+                </Link>
+                <button
+                  type="button"
+                  disabled={!!busyAction}
+                  className="min-h-11 text-sm font-semibold text-paytm-navy"
+                  onClick={() => {
+                    setIdempotencyKey("wh_" + Date.now());
+                    setLastResult(null);
+                  }}
+                >
+                  Start another payout
+                </button>
+              </div>
+            )}
+            {!data.worker.consent.platformDataShare && (
+              <Link className="font-semibold text-paytm-navy" href="/platform">
+                Manage settlement consent →
+              </Link>
+            )}
           </form>
         </CardContent>
       </Card>
@@ -392,7 +432,7 @@ export function IncomeScreen({
                   <div className="paytm-caption">
                     {tx.platformName || "Platform"} · Key:{" "}
                     <code className="font-mono">{tx.idempotencyKey}</code> ·{" "}
-                    {tx.isSynthetic ? "Synthetic" : "Live Webhook"}
+                    {tx.isSynthetic ? "Synthetic" : "Simulated payout"}
                   </div>
                 </div>
                 <div className="paytm-amount text-status-success">

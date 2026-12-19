@@ -86,7 +86,7 @@ export function BfsiDiscoveryScreen({
       <Alert className="border-paytm-cyan/30 bg-paytm-cyan-soft/60 text-foreground">
         <Shield className="h-4 w-4 text-paytm-navy" />
         <AlertTitle className="text-sm font-semibold text-paytm-navy">
-          Strict BFSI Regulatory Boundary (Discovery Only)
+          Explore partner services
         </AlertTitle>
         <AlertDescription className="text-xs text-foreground/85">
           Paytm Flow uses consented wallet signals solely for contextual
@@ -102,7 +102,7 @@ export function BfsiDiscoveryScreen({
             <div className="flex items-center gap-2 text-status-warning">
               <AlertCircle className="h-4 w-4" />
               <CardTitle className="paytm-section-heading">
-                BFSI Discovery Paused by DPDP Consent
+                Partner suggestions are paused
               </CardTitle>
             </div>
             <CardDescription>

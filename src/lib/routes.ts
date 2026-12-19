@@ -2,6 +2,7 @@ import type { ScreenTab } from "./client-types";
 
 export const SCREEN_ROUTES: Record<ScreenTab, string> = {
   dashboard: "/",
+  wallet: "/wallet",
   income: "/income",
   forecast: "/forecast",
   pockets: "/pockets",
@@ -11,6 +12,7 @@ export const SCREEN_ROUTES: Record<ScreenTab, string> = {
 };
 
 export function getScreenFromPathname(pathname: string): ScreenTab {
+  if (pathname.startsWith("/wallet")) return "wallet";
   if (pathname.startsWith("/income")) return "income";
   if (pathname.startsWith("/forecast")) return "forecast";
   if (pathname.startsWith("/pockets")) return "pockets";

@@ -6,13 +6,14 @@ import {
   AlertTriangle,
   CheckCircle2,
   Languages,
-  RotateCcw,
+  LoaderCircle,
   ShieldCheck,
   User,
 } from "lucide-react";
 import { Switch } from "@/components/ui/switch";
 import type { ScreenTab, WalletDashboardPayload } from "@/lib/client-types";
 import { SCREEN_ROUTES } from "@/lib/routes";
+import { formatINR } from "@/lib/money";
 import type { DemoScenarioCode } from "@/lib/scenarios";
 
 interface TopControlBarProps {
@@ -25,16 +26,17 @@ interface TopControlBarProps {
 }
 
 const NAV_LINKS: Array<{ id: ScreenTab; label: string; href: string }> = [
-  { id: "dashboard", label: "Wallet", href: SCREEN_ROUTES.dashboard },
-  { id: "income", label: "Income & Payouts", href: SCREEN_ROUTES.income },
+  { id: "dashboard", label: "Home", href: SCREEN_ROUTES.dashboard },
+  { id: "wallet", label: "Wallet", href: SCREEN_ROUTES.wallet },
+  { id: "income", label: "Payouts", href: SCREEN_ROUTES.income },
   { id: "forecast", label: "AI Forecast", href: SCREEN_ROUTES.forecast },
-  { id: "pockets", label: "Virtual Pockets", href: SCREEN_ROUTES.pockets },
-  { id: "pay", label: "Pay Merchant", href: SCREEN_ROUTES.pay },
-  { id: "bfsi", label: "Financial Services", href: SCREEN_ROUTES.bfsi },
-  { id: "platform", label: "Platform Console", href: SCREEN_ROUTES.platform },
+  { id: "pockets", label: "Pockets", href: SCREEN_ROUTES.pockets },
+  { id: "pay", label: "Pay", href: SCREEN_ROUTES.pay },
+  { id: "bfsi", label: "Services", href: SCREEN_ROUTES.bfsi },
+  { id: "platform", label: "Console", href: SCREEN_ROUTES.platform },
 ];
 
-const SCENARIOS: Array<{
+export const SCENARIOS: Array<{
   code: Exclude<DemoScenarioCode, "RESET">;
   label: string;
 }> = [
@@ -54,12 +56,13 @@ export function TopControlBar({
   onToggleLanguage,
 }: TopControlBarProps) {
   const aiMode = data.activeRecommendation?.aiMode;
-  const isGeminiLive = data.aiConfig.geminiConfigured && aiMode === "GEMINI_LIVE";
+  const isGeminiLive =
+    data.aiConfig.geminiConfigured && aiMode === "GEMINI_LIVE";
   const isOllamaFallback = aiMode === "OLLAMA_FALLBACK";
   const lang = data.worker.preferredLanguage;
 
   return (
-    <header className="paytm-header">
+    <header className="paytm-header hidden lg:block">
       {/* Main Paytm.com-style White Header Row */}
       <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4">
         {/* Paytm Wordmark */}
@@ -83,7 +86,9 @@ export function TopControlBar({
               key={item.id}
               href={item.href}
               className={
-                activeTab === item.id ? "paytm-nav-link-active" : "paytm-nav-link"
+                activeTab === item.id
+                  ? "paytm-nav-link-active"
+                  : "paytm-nav-link"
               }
             >
               {item.label}
@@ -117,9 +122,9 @@ export function TopControlBar({
 
       {/* Slim Paytm Ice-Blue Scenario & Status Utility Strip */}
       <div className="border-t border-border/70 bg-paytm-cyan-soft/65">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2 px-4 py-1.5 text-xs">
+        <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 overflow-x-auto whitespace-nowrap px-4 py-1.5 text-xs">
           {/* Scenario Tabs */}
-          <div className="flex flex-wrap items-center gap-1">
+          <div className="flex shrink-0 items-center gap-0.5">
             <span className="mr-1 font-semibold text-paytm-navy">Demo:</span>
             {SCENARIOS.map((s) => {
               const active = data.demoState.activeScenario === s.code;
@@ -129,7 +134,7 @@ export function TopControlBar({
                   type="button"
                   disabled={busyAction !== null}
                   onClick={() => void onTriggerScenario(s.code)}
-                  className={`rounded-full px-2.5 py-0.5 font-medium transition-colors cursor-pointer ${
+                  className={`rounded-full px-2 py-0.5 font-medium transition-colors cursor-pointer ${
                     active
                       ? "bg-paytm-navy text-white"
                       : "text-paytm-navy/80 hover:bg-white hover:text-paytm-navy"
@@ -139,24 +144,17 @@ export function TopControlBar({
                 </button>
               );
             })}
-            <button
-              type="button"
-              disabled={busyAction !== null}
-              onClick={() => void onTriggerScenario("RESET")}
-              className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-medium text-muted-foreground hover:bg-white hover:text-paytm-navy cursor-pointer"
-            >
-              <RotateCcw className="h-3 w-3" />
-              <span>Reset</span>
-            </button>
           </div>
 
           {/* Honest AI & Ledger Status + Baseline Switch */}
-          <div className="flex flex-wrap items-center gap-3">
+          <div className="flex shrink-0 items-center gap-2 border-l border-paytm-navy/15 pl-3">
             <label className="inline-flex items-center gap-1.5 font-medium text-paytm-navy cursor-pointer">
               <span>AI Forecast</span>
               <Switch
                 checked={data.forecast?.aiEnabled ?? false}
-                disabled={busyAction !== null || !data.worker.consent.forecasting}
+                disabled={
+                  busyAction !== null || !data.worker.consent.forecasting
+                }
                 onCheckedChange={(checked) => void onToggleAi(checked)}
                 aria-label="Toggle AI forecasting vs static baseline"
               />
@@ -165,21 +163,35 @@ export function TopControlBar({
               </span>
             </label>
 
-            <span
-              className={`inline-flex items-center gap-1 font-medium ${
-                data.reconciliation.balanced
-                  ? "text-status-success"
-                  : "text-status-danger"
-              }`}
-            >
-              <ShieldCheck className="h-3.5 w-3.5" />
-              {data.reconciliation.balanced ? "Reconciled" : "Mismatch"}
-            </span>
+            {data.reconciliation.balanced ? (
+              <span className="inline-flex items-center gap-1 font-medium text-status-success">
+                <ShieldCheck className="h-3.5 w-3.5" /> Reconciled
+              </span>
+            ) : (
+              <Link
+                href={SCREEN_ROUTES.platform}
+                className="inline-flex items-center gap-1 font-medium text-status-danger hover:underline"
+                title={`Ledger discrepancy: ${formatINR(data.reconciliation.discrepancyPaise)}. Open reconciliation details.`}
+              >
+                <ShieldCheck className="h-3.5 w-3.5" /> Ledger mismatch · Check
+                details
+              </Link>
+            )}
+
+            {busyAction && (
+              <span
+                role="status"
+                className="inline-flex items-center gap-1 font-medium text-paytm-navy"
+              >
+                <LoaderCircle className="h-3.5 w-3.5 animate-spin" /> Updating
+                wallet…
+              </span>
+            )}
 
             {isGeminiLive ? (
               <span className="inline-flex items-center gap-1 font-medium text-status-success">
                 <CheckCircle2 className="h-3.5 w-3.5" />
-                Gemini Live
+                {data.activeRecommendation?.cached ? "Gemini · Cached" : "Gemini Live"}
               </span>
             ) : isOllamaFallback ? (
               <span
@@ -190,7 +202,7 @@ export function TopControlBar({
                 }
               >
                 <AlertTriangle className="h-3.5 w-3.5" />
-                Ollama Fallback ({data.aiConfig.ollamaModel})
+                Ollama Fallback ({data.aiConfig.ollamaModel}){data.activeRecommendation?.cached ? " · Cached" : ""}
               </span>
             ) : (
               <span

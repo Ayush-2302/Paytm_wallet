@@ -35,6 +35,7 @@ const AllocationRecommendationSchema = new Schema(
       enum: ["GEMINI_LIVE", "OLLAMA_FALLBACK", "DEGRADED_FALLBACK"],
     },
     degradedReason: { type: String, default: null },
+    cached: { type: Boolean, default: false },
     decidedAt: { type: Date, default: null },
   },
   { timestamps: true }

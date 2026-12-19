@@ -230,3 +230,151 @@
     @apply inline-flex items-center gap-1 rounded-full bg-status-info-bg px-2.5 py-0.5 text-xs font-medium text-status-info;
   }
 }
+/* Wallet surfaces shared by the phone home and the dedicated wallet route. */
+.flow-surface {
+  background: linear-gradient(
+    180deg,
+    #d9f5ff,
+    #eef8ff 240px,
+    var(--background) 500px
+  );
+}
+.flow-panel {
+  @apply rounded-[22px] border border-[#e3ecf5] bg-white px-4 py-4 shadow-[0_4px_16px_#00297006];
+}
+.flow-panel h2 {
+  @apply text-[17px] font-bold tracking-tight;
+}
+.flow-icon {
+  @apply grid size-10 shrink-0 place-items-center rounded-full;
+}
+.flow-primary {
+  @apply inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-paytm-navy px-4 text-sm font-semibold text-white disabled:opacity-50;
+}
+.flow-balance {
+  @apply relative isolate overflow-hidden rounded-[24px] px-5 pt-4 pb-3 text-white;
+  background:
+    radial-gradient(
+      ellipse at 112% -20%,
+      #06b8ef 0%,
+      #0963b6 34%,
+      transparent 65%
+    ),
+    linear-gradient(120deg, #002561, #003e96);
+  box-shadow: 0 10px 22px #00387b22;
+}
+.flow-art {
+  position: absolute;
+  top: 46px;
+  right: 8%;
+  width: min(22vw, 100px);
+  aspect-ratio: 1.43;
+  border-radius: 15%;
+  background: linear-gradient(140deg, #03c7ff, #006fc9);
+  box-shadow:
+    0 10px 20px #00266050,
+    inset 0 2px 2px #fff7;
+  transform: rotate(-10deg);
+}
+.flow-art::before,
+.flow-art::after,
+.flow-art i {
+  content: "";
+  position: absolute;
+  border-radius: 8px;
+}
+.flow-art i {
+  inset: -18% 10% 22%;
+  z-index: -1;
+  background: #c6f7ff;
+  transform: rotate(-12deg);
+}
+.flow-art i + i {
+  background: linear-gradient(110deg, #ffd672, #ffad32);
+  transform: rotate(9deg);
+}
+.flow-art::before {
+  inset: 5% 0 0;
+  background: linear-gradient(125deg, #63e7ff, #00afe7 50%, #0082d6);
+  border: 1px solid #ffffff60;
+}
+.flow-art::after {
+  right: -5%;
+  top: 35%;
+  width: 38%;
+  height: 35%;
+  background: radial-gradient(circle at 32% 50%, #0096da 13%, white 15%);
+}
+.flow-art span {
+  position: absolute;
+  top: 22%;
+  left: 17%;
+  font-size: clamp(20px, 6vw, 28px);
+  font-weight: 800;
+}
+.flow-sheet {
+  max-height: 90dvh;
+  overflow-y: auto;
+  border-radius: 24px;
+  padding: 22px;
+}
+@media (width < 64rem) {
+  .paytm-shell main > .max-w-6xl {
+    max-width: 36rem;
+    padding-block: 1rem;
+  }
+  .paytm-shell .paytm-section-heading {
+    font-size: 1.1rem;
+    line-height: 1.35;
+    font-weight: 700;
+  }
+  .paytm-shell main [data-slot="button"] {
+    min-height: 44px;
+    white-space: normal;
+    height: auto;
+  }
+  .paytm-shell input:not([type="range"]),
+  .paytm-shell [data-slot="select-trigger"] {
+    min-height: 44px;
+    font-size: 16px;
+  }
+  .paytm-shell [data-slot="slider"] {
+    padding-block: 12px;
+  }
+  .paytm-shell [data-slot="slider-thumb"] {
+    width: 20px;
+    height: 20px;
+  }
+  .paytm-shell code {
+    overflow-wrap: anywhere;
+  }
+  .flow-ordered {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+  .flow-ordered > * {
+    margin: 0;
+  }
+  .flow-first {
+    order: -1;
+  }
+}
+@media (width < 40rem) {
+  .flow-sheet {
+    top: auto;
+    bottom: 0;
+    translate: -50% 0;
+    max-width: 100%;
+    border-radius: 24px 24px 0 0;
+    padding-bottom: calc(22px + env(safe-area-inset-bottom));
+  }
+}
+
+@media (64rem <= width < 75rem) {
+  .paytm-nav-link,
+  .paytm-nav-link-active {
+    padding-inline: 0.45rem;
+    font-size: 13px;
+  }
+}

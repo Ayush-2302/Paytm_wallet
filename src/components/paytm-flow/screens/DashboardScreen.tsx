@@ -88,10 +88,10 @@ export function DashboardScreen({
               </button>
               <button
                 type="button"
-                onClick={() => onNavigate("income")}
+                onClick={() => onNavigate("wallet")}
                 className="paytm-pill-cyan"
               >
-                <span>Simulate Payout</span>
+                <span>Open Paytm Wallet</span>
               </button>
             </div>
 

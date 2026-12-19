@@ -184,7 +184,7 @@ export async function runDemoScenario(scenario: DemoScenarioCode) {
     await recomputeForecastAndRecommendation({
       workerId: PRIMARY_WORKER_ID,
       scenarioTag: "D",
-      scenarioHint: `Scenario D: Zomato batch payout (${batchId}) settled ₹2,850 to Rakesh and ₹11,590 across 4 NCR riders.`,
+      scenarioHint: "Scenario D: Zomato batch payout settled ₹2,850 to Rakesh and ₹11,590 across 4 NCR riders.",
     });
   } else if (scenario === "E") {
     // Scenario E: Fresh payout + pending interactive recommendation ready for Approve / Modify / Reject

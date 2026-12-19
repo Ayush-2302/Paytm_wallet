@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import React from "react";
 import {
   Bar,
@@ -90,11 +91,10 @@ export function ForecastScreen({
         <Alert className="border-status-danger/30 bg-status-danger-bg text-foreground">
           <AlertTriangle className="h-4 w-4 text-status-danger" />
           <AlertTitle className="text-sm font-semibold text-status-danger">
-            {forecast.shortageRisk} Cash Shortage Predicted ({formatINR(forecast.shortageAmountPaise)})
+            {formatINR(forecast.shortageAmountPaise)} {forecast.shortageRisk === "HIGH" ? "projected shortfall" : "below your safety buffer"}
           </AlertTitle>
           <AlertDescription className="text-xs text-foreground/85">
-            Forecast detects a projected shortfall on {forecast.shortageDate} due to upcoming rent/utility bills and a{" "}
-            {forecast.incomeDeltaPct}% shift in 7-day average earnings.
+            {forecast.shortageDate && <>Lowest projected balance on {forecast.shortageDate}. </>}Your 7-day average earnings changed by {forecast.incomeDeltaPct}% compared with the previous 30 days.
           </AlertDescription>
         </Alert>
       ) : (
@@ -108,6 +108,9 @@ export function ForecastScreen({
           </AlertDescription>
         </Alert>
       )}
+
+      {data.activeRecommendation?.status === "PENDING" &&
+        <Link href="/pockets" className="flow-primary lg:hidden">Review suggested pocket split →</Link>}
 
       {/* AI vs Baseline Comparison Header */}
       <Card className="paytm-card">

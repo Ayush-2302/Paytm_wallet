@@ -36,6 +36,7 @@
 - Node.js `>= 20` (tested on Node `v24.18.0`)
 - MongoDB running locally on `mongodb://127.0.0.1:27017` (or MongoDB Atlas URI)
 - Optional: Google Gemini API key (`GEMINI_API_KEY`). If omitted, the app tries local Ollama, then deterministic classification and bilingual templates. To skip local generation, set `OLLAMA_ENABLED=false`. `OLLAMA_TIMEOUT_MS` defaults to 55000. The seasonal forecast runs independently of both language models.
+- Validated AI responses are saved under `.ai-cache/` by default. `AI_CACHE_DIR` overrides the directory. Repeating the same prompt with the same provider and model reads the saved response, while different transaction amounts or forecast values generate a new response. The cache is excluded from Git.
 
 ### Environment Variables
 
@@ -83,7 +84,7 @@ Use the top control bar to trigger any scenario or reset cleanly:
 
 ## 5. Deployment Notes
 
-Use a private, single-process demo with a dedicated synthetic database. Scenario changes replace the demo collections. After upgrading an existing seed, use Reset in a disposable demo database to regenerate chronological balances and pocket deltas. Consent preferences persist. See [QA findings](docs/QA.md) before sharing access.
+Use a private, single-process demo with a dedicated synthetic database. Scenario changes replace the demo collections. After upgrading an existing seed, select a demo scenario to regenerate chronological balances and pocket deltas. Consent preferences persist. See [QA findings](docs/QA.md) before sharing access.
 
 1. Provision a MongoDB Atlas cluster (or managed MongoDB) and set `MONGODB_URI`.
 2. Set `GEMINI_API_KEY` and optional `GEMINI_MODEL` in your hosting environment (e.g., Vercel or Node container).

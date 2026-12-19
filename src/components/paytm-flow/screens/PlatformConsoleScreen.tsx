@@ -339,6 +339,9 @@ export function PlatformConsoleScreen({
                 Pockets Sum: {formatINR(reconciliation.pocketsSumPaise)} ·
                 Ledger Net: {formatINR(reconciliation.ledgerNetPaise)}
               </div>
+                <div className={reconciliation.balanced ? "text-status-success" : "text-status-danger"}>
+                  Reconciliation discrepancy: {formatINR(reconciliation.discrepancyPaise)}
+                </div>
             </div>
           </CardContent>
         </Card>
